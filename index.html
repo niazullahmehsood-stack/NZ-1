@@ -1,0 +1,775 @@
+<!-- ... existing code ... -->
+          <div class="flex flex-col gap-3">
+            <button id="btn-play" class="btn-gold w-full py-3.5 rounded-2xl font-display font-black text-base tracking-[0.18em] uppercase cursor-pointer">
+              PLAY
+            </button>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button id="btn-open-hangar" class="btn-outline py-3 rounded-2xl font-display font-bold text-xs tracking-widest uppercase cursor-pointer flex items-center justify-center gap-1.5">
+                <svg class="w-4 h-4 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                  <path d="M2 17l10 5 10-5"/>
+                  <path d="M2 12l10 5 10-5"/>
+                </svg>
+                Hangar
+              </button>
+              <button id="btn-start-sound" class="btn-outline py-3 rounded-2xl font-display font-bold text-xs tracking-widest uppercase cursor-pointer flex items-center justify-center gap-1.5">
+                <span id="start-sound-label">SFX: ON</span>
+              </button>
+            </div>
+            <!-- Quick Background Sector Selector -->
+            <div class="flex items-center justify-center gap-1.5 pt-1" id="start-theme-pills">
+              <span class="text-[9px] uppercase tracking-widest text-slate-400 font-bold mr-1">Sector</span>
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- HANGAR UPGRADE MODAL -->
+      <div id="screen-hangar" class="hidden absolute inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+        <div class="glass-panel rounded-3xl w-full max-w-sm p-5 sm:p-6 relative max-h-[90dvh] flex flex-col">
+          <div class="flex items-center justify-between mb-3 shrink-0">
+            <div>
+              <h2 class="font-display font-extrabold text-xl tracking-wider text-white">HANGAR</h2>
+              <p class="text-[11px] text-slate-400">Ships, upgrades & sectors</p>
+            </div>
+            <div class="glass-pill rounded-xl px-3 py-1.5 flex items-center gap-1.5 border border-amber-400/35">
+              <span class="text-amber-400 font-bold text-sm">●</span>
+              <span id="hangar-coins" class="font-display font-bold text-sm text-amber-300">0</span>
+            </div>
+          </div>
+
+          <!-- Hangar Tabs -->
+          <div class="grid grid-cols-3 gap-1.5 bg-slate-900/80 p-1 rounded-2xl border border-white/10 mb-3 shrink-0">
+            <button data-hangar-tab="upgrades" class="hangar-tab-btn py-2 rounded-xl font-display font-bold text-[10px] tracking-wider uppercase transition bg-cyan-500/25 text-cyan-200 border border-cyan-400/40">Upgrades</button>
+            <button data-hangar-tab="ships" class="hangar-tab-btn py-2 rounded-xl font-display font-bold text-[10px] tracking-wider uppercase transition text-slate-400 border border-transparent">Ships</button>
+            <button data-hangar-tab="themes" class="hangar-tab-btn py-2 rounded-xl font-display font-bold text-[10px] tracking-wider uppercase transition text-slate-400 border border-transparent">Sectors</button>
+          </div>
+
+          <div class="overflow-y-auto pr-0.5 flex-1 min-h-0">
+            <div class="flex flex-col gap-3" id="hangar-items">
+              <!-- Dynamically populated upgrade cards -->
+            </div>
+            <div class="hidden grid grid-cols-1 gap-2.5" id="hangar-ships">
+              <!-- Dynamically populated ship cards with live animated canvas previews -->
+            </div>
+            <div class="hidden flex flex-col gap-2.5" id="hangar-themes">
+              <!-- Dynamically populated background themes -->
+            </div>
+          </div>
+
+          <button id="btn-close-hangar" class="btn-cyan w-full mt-4 py-3 rounded-2xl font-display font-bold text-sm tracking-widest uppercase cursor-pointer shrink-0">
+            Done
+          </button>
+        </div>
+      </div>
+
+      <!-- PAUSE OVERLAY -->
+<!-- ... existing code ... -->
+      const DEFAULT_SAVE = {
+        highScore: 0,
+        coins: 120, // Small starter bonus so players can test the Hangar early
+        soundEnabled: true,
+        selectedShip: 'vanguard',
+        unlockedShips: ['vanguard'],
+        selectedTheme: 'nebula',
+        autoTheme: true,
+        upgrades: {
+          fireRate: 0, // 0..5
+          damage: 0,   // 0..5
+          hull: 0      // 0..3 (+1 max life per level, starts with shield boost at max)
+        }
+      };
+
+      // 4 Distinct Playable Ships
+      const SHIPS = [
+        {
+          id: 'vanguard',
+          name: 'Vanguard MK-I',
+          role: 'Balanced Interceptor',
+          cost: 0,
+          speedMult: 1.0,
+          fireRateMult: 1.0,
+          dmgMult: 1.0,
+          bonusLives: 0,
+          laserColor: '#38bdf8',
+          laserAlt: '#fbbf24',
+          flameInner: '#ffffff',
+          flameOuter: '#22d3ee',
+          accent: '#fbbf24',
+          stroke: '#38bdf8',
+          hull: '#0f172a'
+        },
+        {
+          id: 'viper',
+          name: 'Crimson Viper',
+          role: 'Rapid Twin-Plasma Fighter',
+          cost: 220,
+          speedMult: 1.15,
+          fireRateMult: 1.25,
+          dmgMult: 0.92,
+          bonusLives: 0,
+          laserColor: '#fb7185',
+          laserAlt: '#f97316',
+          flameInner: '#fef08a',
+          flameOuter: '#ef4444',
+          accent: '#f97316',
+          stroke: '#fb7185',
+          hull: '#2a0810'
+        },
+        {
+          id: 'solaris',
+          name: 'Solaris Prime',
+          role: 'Heavy Armored Triple Cruiser',
+          cost: 420,
+          speedMult: 0.94,
+          fireRateMult: 0.95,
+          dmgMult: 1.22,
+          bonusLives: 1,
+          laserColor: '#fbbf24',
+          laserAlt: '#ffffff',
+          flameInner: '#ffffff',
+          flameOuter: '#f59e0b',
+          accent: '#fef3c7',
+          stroke: '#fbbf24',
+          hull: '#271a05'
+        },
+        {
+          id: 'phantom',
+          name: 'Phantom Nova',
+          role: 'Stealth High-Energy Striker',
+          cost: 680,
+          speedMult: 1.22,
+          fireRateMult: 1.18,
+          dmgMult: 1.28,
+          bonusLives: 0,
+          laserColor: '#34d399',
+          laserAlt: '#c084fc',
+          flameInner: '#e9d5ff',
+          flameOuter: '#a855f7',
+          accent: '#34d399',
+          stroke: '#c084fc',
+          hull: '#140c29'
+        }
+      ];
+
+      // 4 Premium Space Background Themes
+      const THEMES = [
+        {
+          id: 'nebula',
+          name: 'Deep Nebula',
+          swatch: 'linear-gradient(135deg, #1e1b4b, #4c1d95, #0891b2)',
+          bgTop: '#050819',
+          bgMid: '#090d24',
+          bgBot: '#03040b',
+          bossTop: '#1b071e',
+          bossMid: '#120826',
+          nebulae: ['rgba(124, 58, 237, 0.22)', 'rgba(6, 182, 212, 0.17)', 'rgba(219, 39, 119, 0.13)', 'rgba(59, 130, 246, 0.16)'],
+          starColors: ['#cbd5e1', '#e0f2fe', '#fef08a'],
+          starAccent1: '#38bdf8',
+          starAccent2: '#f472b6',
+          planet1: { color: '#1e1b4b', rim: 'rgba(56, 189, 248, 0.55)', ringed: true },
+          planet2: { color: '#2e1065', rim: 'rgba(244, 114, 182, 0.45)', ringed: false }
+        },
+        {
+          id: 'solar',
+          name: 'Solar Corona',
+          swatch: 'linear-gradient(135deg, #451a03, #b45309, #f59e0b)',
+          bgTop: '#120703',
+          bgMid: '#1b0c05',
+          bgBot: '#070302',
+          bossTop: '#240505',
+          bossMid: '#1c0904',
+          nebulae: ['rgba(245, 158, 11, 0.22)', 'rgba(234, 88, 12, 0.18)', 'rgba(220, 38, 38, 0.14)', 'rgba(251, 191, 36, 0.13)'],
+          starColors: ['#fef3c7', '#fed7aa', '#ffffff'],
+          starAccent1: '#fbbf24',
+          starAccent2: '#fb923c',
+          planet1: { color: '#451a03', rim: 'rgba(251, 191, 36, 0.65)', ringed: true },
+          planet2: { color: '#431407', rim: 'rgba(249, 115, 22, 0.5)', ringed: false }
+        },
+        {
+          id: 'aurora',
+          name: 'Emerald Aurora',
+          swatch: 'linear-gradient(135deg, #022c22, #0f766e, #34d399)',
+          bgTop: '#021210',
+          bgMid: '#041c1d',
+          bgBot: '#010708',
+          bossTop: '#091821',
+          bossMid: '#0a1426',
+          nebulae: ['rgba(16, 185, 129, 0.20)', 'rgba(20, 184, 166, 0.18)', 'rgba(6, 182, 212, 0.14)', 'rgba(52, 211, 153, 0.12)'],
+          starColors: ['#d1fae5', '#ccfbf1', '#f0fdfa'],
+          starAccent1: '#34d399',
+          starAccent2: '#2dd4bf',
+          planet1: { color: '#064e3b', rim: 'rgba(52, 211, 153, 0.6)', ringed: false },
+          planet2: { color: '#134e4a', rim: 'rgba(45, 212, 191, 0.5)', ringed: true }
+        },
+        {
+          id: 'crimson',
+          name: 'Crimson Void',
+          swatch: 'linear-gradient(135deg, #1a0312, #881337, #e11d48)',
+          bgTop: '#0e0209',
+          bgMid: '#180512',
+          bgBot: '#050105',
+          bossTop: '#23030d',
+          bossMid: '#1a0414',
+          nebulae: ['rgba(225, 29, 72, 0.20)', 'rgba(190, 24, 93, 0.17)', 'rgba(134, 25, 143, 0.15)', 'rgba(244, 63, 94, 0.12)'],
+          starColors: ['#ffe4e6', '#fce7f3', '#e2e8f0'],
+          starAccent1: '#fb7185',
+          starAccent2: '#f472b6',
+          planet1: { color: '#4c0519', rim: 'rgba(244, 63, 94, 0.6)', ringed: true },
+          planet2: { color: '#500724', rim: 'rgba(232, 121, 249, 0.45)', ringed: false }
+        }
+      ];
+
+      function getCurrentShip() {
+        return SHIPS.find(s => s.id === saveData.selectedShip) || SHIPS[0];
+      }
+
+      function getCurrentTheme() {
+        return THEMES.find(t => t.id === activeThemeId) || THEMES[0];
+      }
+
+      const UPGRADE_DEFS = [
+        {
+          id: 'fireRate',
+<!-- ... existing code ... -->
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(DEFAULT_SAVE);
+          const parsed = JSON.parse(raw);
+          const unlocked = Array.isArray(parsed.unlockedShips) && parsed.unlockedShips.length
+            ? Array.from(new Set(['vanguard', ...parsed.unlockedShips]))
+            : ['vanguard'];
+          const selShip = unlocked.includes(parsed.selectedShip) ? parsed.selectedShip : 'vanguard';
+          const selTheme = THEMES.some(t => t.id === parsed.selectedTheme) ? parsed.selectedTheme : 'nebula';
+          return {
+            highScore: Number(parsed.highScore) || 0,
+            coins: Number(parsed.coins) || 0,
+            soundEnabled: parsed.soundEnabled !== false,
+            selectedShip: selShip,
+            unlockedShips: unlocked,
+            selectedTheme: selTheme,
+            autoTheme: parsed.autoTheme !== false,
+            upgrades: {
+              fireRate: Math.min(5, Math.max(0, Number(parsed.upgrades?.fireRate) || 0)),
+              damage: Math.min(5, Math.max(0, Number(parsed.upgrades?.damage) || 0)),
+              hull: Math.min(3, Math.max(0, Number(parsed.upgrades?.hull) || 0))
+            }
+          };
+        } catch {
+          return structuredClone(DEFAULT_SAVE);
+        }
+      }
+      let activeThemeId = saveData.selectedTheme || 'nebula';
+
+      function persistSave() {
+<!-- ... existing code ... -->
+      function initBackground() {
+        const theme = getCurrentTheme();
+        starLayers = [[], [], []];
+        const counts = [65, 45, 25];
+        const speeds = [22, 55, 115];
+        const sizes = [1.1, 1.8, 2.5];
+        const colors = theme.starColors;
+
+        for (let l = 0; l < 3; l++) {
+          for (let i = 0; i < counts[l]; i++) {
+            starLayers[l].push({
+              x: Math.random() * W,
+              y: Math.random() * H,
+              r: (0.6 + Math.random() * 0.7) * sizes[l],
+              speed: speeds[l] * (0.8 + Math.random() * 0.4),
+              phase: Math.random() * Math.PI * 2,
+              color: Math.random() < 0.18 ? theme.starAccent1 : Math.random() < 0.1 ? theme.starAccent2 : colors[l]
+            });
+          }
+        }
+
+        // Drifting cosmic nebula clouds
+        nebulae = [
+          { x: W * 0.2, y: H * 0.25, r: W * 0.55, color: theme.nebulae[0], vy: 10 },
+          { x: W * 0.85, y: H * 0.65, r: W * 0.6, color: theme.nebulae[1], vy: 14 },
+          { x: W * 0.45, y: H * 0.85, r: W * 0.48, color: theme.nebulae[2], vy: 8 },
+          { x: W * 0.7, y: H * 0.12, r: W * 0.45, color: theme.nebulae[3], vy: 11 }
+        ];
+
+        // Distant atmospheric planet silhouettes
+        planets = [
+          { x: W * 0.82, y: H * 0.22, r: Math.min(82, W * 0.19), color: theme.planet1.color, rim: theme.planet1.rim, vy: 7, ringed: theme.planet1.ringed },
+          { x: W * 0.16, y: H * 0.76, r: Math.min(54, W * 0.13), color: theme.planet2.color, rim: theme.planet2.rim, vy: 5, ringed: theme.planet2.ringed }
+        ];
+
+        // Hyperspace speed lines
+        speedLines = [];
+        for (let i = 0; i < 38; i++) {
+          speedLines.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            len: 28 + Math.random() * 60,
+            speed: 550 + Math.random() * 450
+          });
+        }
+      }
+
+      function applyTheme(themeId, persist = true) {
+        activeThemeId = themeId;
+        if (persist) {
+          saveData.selectedTheme = themeId;
+          persistSave();
+        }
+        initBackground();
+        renderStartThemePills();
+      }
+<!-- ... existing code ... -->
+      function startGame() {
+        sound.unlock();
+        const ship = getCurrentShip();
+        maxLives = 3 + saveData.upgrades.hull + (ship.bonusLives || 0);
+        lives = maxLives;
+        score = 0;
+        runCoins = 0;
+        wave = 1;
+        empCharges = 2;
+        empRecharge = 0;
+        empWave = null;
+        revivedOnce = false;
+        bossActive = false;
+        boss = null;
+        activeThemeId = saveData.selectedTheme || 'nebula';
+        initBackground();
+<!-- ... existing code ... -->
+      function startWave(waveNum) {
+        wave = waveNum;
+        updateHUD();
+        bossActive = false;
+        hyperspaceBoost = 1.0;
+
+        // Auto-rotate cosmic sector every 3 waves if enabled
+        if (saveData.autoTheme && waveNum > 1 && (waveNum - 1) % 3 === 0) {
+          const idx = THEMES.findIndex(t => t.id === activeThemeId);
+          const nextTheme = THEMES[(idx + 1) % THEMES.length];
+          applyTheme(nextTheme.id, false);
+          showToast(`Sector: ${nextTheme.name}`);
+        }
+<!-- ... existing code ... -->
+      function firePlayerWeapon() {
+        const ship = getCurrentShip();
+        const dmgBase = (12 + saveData.upgrades.damage * 4) * ship.dmgMult;
+        const speed = 760 * (ship.id === 'viper' ? 1.08 : ship.id === 'phantom' ? 1.12 : 1.0);
+        const tier = player.weaponTier;
+
+        sound.playLaser(tier);
+
+        const spawnBolt = (ox, oy, vx, vy, dmg, color = ship.laserColor, r = 4) => {
+          bullets.push({ x: player.x + ox, y: player.y + oy, vx, vy, dmg, color, r });
+        };
+
+        if (tier === 1) {
+          if (ship.id === 'viper') {
+            spawnBolt(-9, -18, 0, -speed, dmgBase * 0.62, ship.laserColor, 3.6);
+            spawnBolt(9, -18, 0, -speed, dmgBase * 0.62, ship.laserColor, 3.6);
+          } else {
+            spawnBolt(0, -24, 0, -speed, dmgBase, ship.laserColor, ship.id === 'solaris' ? 4.8 : 4);
+          }
+        } else if (tier === 2) {
+          spawnBolt(-11, -18, 0, -speed, dmgBase * 0.9, ship.laserColor, 4);
+          spawnBolt(11, -18, 0, -speed, dmgBase * 0.9, ship.laserColor, 4);
+        } else if (tier === 3) {
+          spawnBolt(0, -26, 0, -speed, dmgBase * 1.05, ship.laserAlt, 5);
+          spawnBolt(-14, -14, -55, -speed * 0.96, dmgBase * 0.85, ship.laserColor, 4);
+          spawnBolt(14, -14, 55, -speed * 0.96, dmgBase * 0.85, ship.laserColor, 4);
+        } else {
+          // Tier 4 Spread Plasma
+          spawnBolt(-8, -24, 0, -speed * 1.05, dmgBase * 1.05, ship.laserAlt, 5);
+          spawnBolt(8, -24, 0, -speed * 1.05, dmgBase * 1.05, ship.laserAlt, 5);
+          spawnBolt(-16, -12, -135, -speed * 0.94, dmgBase * 0.85, ship.laserColor, 4.5);
+          spawnBolt(16, -12, 135, -speed * 0.94, dmgBase * 0.85, ship.laserColor, 4.5);
+        }
+      }
+<!-- ... existing code ... -->
+        // Player movement (Keyboard overrides target smoothly)
+        const ship = getCurrentShip();
+        const moveSpd = 380 * ship.speedMult;
+        let dx = 0, dy = 0;
+<!-- ... existing code ... -->
+        // Auto-fire rapid plasma
+        const fireInterval = Math.max(0.068, (0.175 - saveData.upgrades.fireRate * 0.015) / ship.fireRateMult);
+        player.fireCooldown -= dt;
+        if (player.fireCooldown <= 0) {
+<!-- ... existing code ... -->
+      function renderBackground() {
+        const theme = getCurrentTheme();
+        // Deep cosmic gradient base
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+        bgGrad.addColorStop(0, bossActive ? theme.bossTop : theme.bgTop);
+        bgGrad.addColorStop(0.5, bossActive ? theme.bossMid : theme.bgMid);
+        bgGrad.addColorStop(1, theme.bgBot);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+<!-- ... existing code ... -->
+      function drawShipGraphic(targetCtx, ship, t, hitFlash = false, boost = 0) {
+        // Reactive thruster flames
+        const flameLen = 17 + Math.sin(t * 55) * 5 + boost * 16;
+        const fGrad = targetCtx.createLinearGradient(0, 14, 0, 14 + flameLen);
+        fGrad.addColorStop(0, ship.flameInner);
+        fGrad.addColorStop(0.35, ship.flameOuter);
+        fGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        targetCtx.fillStyle = fGrad;
+
+        if (ship.id === 'solaris') {
+          [-12, 0, 12].forEach(ox => {
+            targetCtx.beginPath();
+            targetCtx.moveTo(ox - 4, 15);
+            targetCtx.lineTo(ox + 4, 15);
+            targetCtx.lineTo(ox, 15 + flameLen * (ox === 0 ? 1.2 : 0.85));
+            targetCtx.closePath();
+            targetCtx.fill();
+          });
+        } else {
+          [-8, 8].forEach(ox => {
+            targetCtx.beginPath();
+            targetCtx.moveTo(ox - 4, 15);
+            targetCtx.lineTo(ox + 4, 15);
+            targetCtx.lineTo(ox, 15 + flameLen);
+            targetCtx.closePath();
+            targetCtx.fill();
+          });
+        }
+
+        targetCtx.shadowColor = ship.stroke;
+        targetCtx.shadowBlur = 15;
+        targetCtx.fillStyle = hitFlash ? '#ffffff' : ship.hull;
+        targetCtx.strokeStyle = ship.stroke;
+        targetCtx.lineWidth = 2;
+
+        if (ship.id === 'viper') {
+          // Sharp swept delta-wing Crimson Viper
+          targetCtx.beginPath();
+          targetCtx.moveTo(0, -30);
+          targetCtx.lineTo(8, -8);
+          targetCtx.lineTo(25, 16);
+          targetCtx.lineTo(14, 18);
+          targetCtx.lineTo(6, 10);
+          targetCtx.lineTo(-6, 10);
+          targetCtx.lineTo(-14, 18);
+          targetCtx.lineTo(-25, 16);
+          targetCtx.lineTo(-8, -8);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+        } else if (ship.id === 'solaris') {
+          // Heavy armored royal gold & white cruiser Solaris Prime
+          targetCtx.beginPath();
+          targetCtx.moveTo(0, -26);
+          targetCtx.lineTo(11, -14);
+          targetCtx.lineTo(26, -2);
+          targetCtx.lineTo(24, 14);
+          targetCtx.lineTo(12, 18);
+          targetCtx.lineTo(-12, 18);
+          targetCtx.lineTo(-24, 14);
+          targetCtx.lineTo(-26, -2);
+          targetCtx.lineTo(-11, -14);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+        } else if (ship.id === 'phantom') {
+          // Sleek stealth winged Phantom Nova
+          targetCtx.beginPath();
+          targetCtx.moveTo(0, -30);
+          targetCtx.lineTo(10, -4);
+          targetCtx.lineTo(26, 4);
+          targetCtx.lineTo(18, 20);
+          targetCtx.lineTo(8, 8);
+          targetCtx.lineTo(0, 18);
+          targetCtx.lineTo(-8, 8);
+          targetCtx.lineTo(-18, 20);
+          targetCtx.lineTo(-26, 4);
+          targetCtx.lineTo(-10, -4);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+        } else {
+          // Classic balanced Vanguard MK-I
+          targetCtx.beginPath();
+          targetCtx.moveTo(0, -28);
+          targetCtx.lineTo(22, 12);
+          targetCtx.lineTo(13, 20);
+          targetCtx.lineTo(6, 12);
+          targetCtx.lineTo(-6, 12);
+          targetCtx.lineTo(-13, 20);
+          targetCtx.lineTo(-22, 12);
+          targetCtx.closePath();
+          targetCtx.fill();
+          targetCtx.stroke();
+        }
+
+        // Accent fuselage trim
+        targetCtx.shadowColor = ship.accent;
+        targetCtx.shadowBlur = 10;
+        targetCtx.fillStyle = ship.accent;
+        targetCtx.beginPath();
+        targetCtx.moveTo(0, -20);
+        targetCtx.lineTo(7, 8);
+        targetCtx.lineTo(0, 13);
+        targetCtx.lineTo(-7, 8);
+        targetCtx.closePath();
+        targetCtx.fill();
+
+        // Glowing cockpit canopy
+        targetCtx.fillStyle = '#e0f2fe';
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, -5, 3.6, 8, 0, 0, Math.PI * 2);
+        targetCtx.fill();
+      }
+
+      function drawPlayer(p) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.tilt);
+
+        // Flicker during invulnerability
+        if (p.invuln > 0 && Math.floor(timeTotal * 16) % 2 === 0) {
+          ctx.globalAlpha = 0.45;
+        }
+
+        drawShipGraphic(ctx, getCurrentShip(), timeTotal, p.hitFlash > 0, hyperspaceBoost);
+
+        // Active Energy Shield bubble
+        if (p.shield) {
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 18;
+          ctx.strokeStyle = `rgba(56, 189, 248, ${0.65 + Math.sin(timeTotal * 8) * 0.25})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 32, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+<!-- ... existing code ... -->
+      function refreshMenuStats() {
+        document.getElementById('start-highscore').textContent = saveData.highScore.toLocaleString();
+        document.getElementById('start-coins').textContent = saveData.coins.toLocaleString();
+        document.getElementById('start-sound-label').textContent = saveData.soundEnabled ? 'SFX: ON' : 'SFX: OFF';
+        updateSoundIcons();
+        renderStartThemePills();
+      }
+
+      function renderStartThemePills() {
+        const wrap = document.getElementById('start-theme-pills');
+        if (!wrap) return;
+        const label = wrap.querySelector('span')?.outerHTML || '';
+        wrap.innerHTML = label + THEMES.map(t => {
+          const active = t.id === activeThemeId;
+          return `<button data-quick-theme="${t.id}" title="${t.name}" class="w-6 h-6 rounded-full transition transform ${active ? 'scale-110 ring-2 ring-amber-300 ring-offset-1 ring-offset-slate-950' : 'opacity-70 hover:opacity-100'}" style="background:${t.swatch};"></button>`;
+        }).join('');
+
+        wrap.querySelectorAll('button[data-quick-theme]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            sound.unlock();
+            const id = btn.getAttribute('data-quick-theme');
+            applyTheme(id, true);
+            const t = THEMES.find(x => x.id === id);
+            if (t) showToast(`Sector: ${t.name}`);
+          });
+        });
+      }
+<!-- ... existing code ... -->
+      // Hangar Modal Renderer (Upgrades, Ships with Live Preview, Themes)
+      let hangarReturnScreen = 'screen-start';
+      let currentHangarTab = 'upgrades';
+      let shipPreviewRAF = null;
+
+      function openHangar(fromScreen, defaultTab = 'upgrades') {
+        hangarReturnScreen = fromScreen;
+        currentHangarTab = defaultTab;
+        setHangarTab(currentHangarTab);
+        showScreen('screen-hangar');
+      }
+
+      function setHangarTab(tab) {
+        currentHangarTab = tab;
+        document.querySelectorAll('.hangar-tab-btn').forEach(btn => {
+          const isAct = btn.getAttribute('data-hangar-tab') === tab;
+          btn.className = `hangar-tab-btn py-2 rounded-xl font-display font-bold text-[10px] tracking-wider uppercase transition ${
+            isAct
+              ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/40'
+              : 'text-slate-400 border border-transparent hover:text-slate-200'
+          }`;
+        });
+
+        document.getElementById('hangar-items').classList.toggle('hidden', tab !== 'upgrades');
+        document.getElementById('hangar-ships').classList.toggle('hidden', tab !== 'ships');
+        document.getElementById('hangar-themes').classList.toggle('hidden', tab !== 'themes');
+
+        if (shipPreviewRAF) {
+          cancelAnimationFrame(shipPreviewRAF);
+          shipPreviewRAF = null;
+        }
+
+        document.getElementById('hangar-coins').textContent = saveData.coins.toLocaleString();
+        if (tab === 'upgrades') renderHangar();
+        else if (tab === 'ships') renderHangarShips();
+        else if (tab === 'themes') renderHangarThemes();
+      }
+
+      function renderHangarShips() {
+        document.getElementById('hangar-coins').textContent = saveData.coins.toLocaleString();
+        const container = document.getElementById('hangar-ships');
+        container.innerHTML = '';
+
+        SHIPS.forEach(ship => {
+          const unlocked = saveData.unlockedShips.includes(ship.id);
+          const equipped = saveData.selectedShip === ship.id;
+          const canAfford = saveData.coins >= ship.cost;
+
+          const card = document.createElement('div');
+          card.className = `rounded-2xl bg-slate-900/75 border p-3 flex items-center gap-3 ${equipped ? 'border-amber-400/60 shadow-[0_0_16px_rgba(251,191,36,0.2)]' : 'border-white/10'}`;
+          card.innerHTML = `
+            <canvas data-ship-preview="${ship.id}" width="64" height="64" class="w-16 h-16 rounded-xl bg-slate-950/80 border border-white/10 shrink-0"></canvas>
+            <div class="flex-1 min-w-0">
+              <div class="font-display font-bold text-xs text-white tracking-wider truncate">${ship.name}</div>
+              <div class="text-[10px] text-slate-400 truncate">${ship.role}</div>
+              <div class="flex flex-wrap gap-1 mt-1.5 text-[9px] font-bold">
+                <span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300">SPD ${Math.round(ship.speedMult * 100)}%</span>
+                <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">DMG ${Math.round(ship.dmgMult * 100)}%</span>
+                ${ship.bonusLives ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">+${ship.bonusLives} HP</span>` : ''}
+              </div>
+            </div>
+            <button data-ship-action="${ship.id}" class="px-3 py-2 rounded-xl font-display font-bold text-[10px] uppercase whitespace-nowrap min-w-[72px] ${
+              equipped ? 'bg-amber-400/20 text-amber-300 border border-amber-400/50 cursor-default'
+              : unlocked ? 'btn-cyan cursor-pointer'
+              : canAfford ? 'btn-gold cursor-pointer'
+              : 'bg-slate-800 text-slate-400 opacity-60 cursor-not-allowed'
+            }">
+              ${equipped ? 'Equipped' : unlocked ? 'Equip' : `● ${ship.cost}`}
+            </button>
+          `;
+          container.appendChild(card);
+        });
+
+        container.querySelectorAll('button[data-ship-action]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            sound.unlock();
+            const id = btn.getAttribute('data-ship-action');
+            const ship = SHIPS.find(s => s.id === id);
+            if (!ship) return;
+            if (saveData.selectedShip === id) return;
+
+            if (saveData.unlockedShips.includes(id)) {
+              saveData.selectedShip = id;
+              persistSave();
+              sound.playChime(false);
+              showToast(`${ship.name} Equipped!`);
+              renderHangarShips();
+            } else if (saveData.coins >= ship.cost) {
+              saveData.coins -= ship.cost;
+              saveData.unlockedShips.push(id);
+              saveData.selectedShip = id;
+              persistSave();
+              sound.playChime(true);
+              showToast(`${ship.name} Unlocked!`);
+              renderHangarShips();
+            } else {
+              showToast('Not enough coins!');
+            }
+          });
+        });
+
+        // Live animated mini-previews
+        const previewCanvases = Array.from(container.querySelectorAll('canvas[data-ship-preview]'));
+        const animatePreviews = () => {
+          if (currentHangarTab !== 'ships' || document.getElementById('screen-hangar').classList.contains('hidden')) {
+            shipPreviewRAF = null;
+            return;
+          }
+          const t = performance.now() / 1000;
+          previewCanvases.forEach(c => {
+            const pCtx = c.getContext('2d');
+            const ship = SHIPS.find(s => s.id === c.getAttribute('data-ship-preview'));
+            if (!ship) return;
+            pCtx.clearRect(0, 0, c.width, c.height);
+            pCtx.save();
+            pCtx.translate(c.width / 2, c.height / 2 + Math.sin(t * 3.5) * 2.5);
+            pCtx.scale(0.86, 0.86);
+            drawShipGraphic(pCtx, ship, t, false, 0.15);
+            pCtx.restore();
+          });
+          shipPreviewRAF = requestAnimationFrame(animatePreviews);
+        };
+        shipPreviewRAF = requestAnimationFrame(animatePreviews);
+      }
+
+      function renderHangarThemes() {
+        const container = document.getElementById('hangar-themes');
+        container.innerHTML = '';
+
+        // Auto-rotate toggle
+        const autoRow = document.createElement('div');
+        autoRow.className = 'rounded-2xl bg-slate-900/75 border border-white/10 p-3 flex items-center justify-between mb-1';
+        autoRow.innerHTML = `
+          <div>
+            <div class="font-display font-bold text-xs text-white tracking-wider">Auto-Rotate Sectors</div>
+            <div class="text-[10px] text-slate-400">Shift background every 3 waves</div>
+          </div>
+          <button id="btn-toggle-autotheme" class="px-3 py-1.5 rounded-xl font-display font-bold text-[10px] uppercase cursor-pointer ${
+            saveData.autoTheme ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/50' : 'bg-slate-800 text-slate-400 border border-white/10'
+          }">${saveData.autoTheme ? 'ON' : 'OFF'}</button>
+        `;
+        container.appendChild(autoRow);
+        autoRow.querySelector('#btn-toggle-autotheme').addEventListener('click', () => {
+          saveData.autoTheme = !saveData.autoTheme;
+          persistSave();
+          renderHangarThemes();
+        });
+
+        THEMES.forEach(t => {
+          const active = t.id === activeThemeId;
+          const card = document.createElement('button');
+          card.className = `w-full rounded-2xl p-3 border flex items-center justify-between gap-3 text-left transition cursor-pointer ${
+            active ? 'bg-slate-900/90 border-amber-400/60 shadow-[0_0_16px_rgba(251,191,36,0.2)]' : 'bg-slate-900/65 border-white/10 hover:border-white/25'
+          }`;
+          card.innerHTML = `
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-xl border border-white/20 shrink-0" style="background:${t.swatch};"></div>
+              <div>
+                <div class="font-display font-bold text-xs text-white tracking-wider">${t.name}</div>
+                <div class="text-[10px] text-slate-400">${active ? 'Currently Active' : 'Tap to preview & equip'}</div>
+              </div>
+            </div>
+            <span class="font-display font-bold text-[10px] uppercase px-2.5 py-1 rounded-lg ${active ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-800 text-slate-300'}">${active ? 'Active' : 'Use'}</span>
+          `;
+          card.addEventListener('click', () => {
+            sound.unlock();
+            sound.playChime(false);
+            applyTheme(t.id, true);
+            showToast(`Sector: ${t.name}`);
+            renderHangarThemes();
+          });
+          container.appendChild(card);
+        });
+      }
+
+      function renderHangar() {
+<!-- ... existing code ... -->
+      document.getElementById('btn-close-hangar').addEventListener('click', () => {
+        if (shipPreviewRAF) {
+          cancelAnimationFrame(shipPreviewRAF);
+          shipPreviewRAF = null;
+        }
+        showScreen(hangarReturnScreen);
+      });
+
+      document.querySelectorAll('.hangar-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sound.unlock();
+          setHangarTab(btn.getAttribute('data-hangar-tab'));
+        });
+      });
+
+      const toggleSound = () => {
+<!-- ... existing code ... -->
